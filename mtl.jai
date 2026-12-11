@@ -169,10 +169,28 @@ Mtl_Data :: struct {
     all_materials : [..] Mtl_Material;
 }
 
-load_mtl :: (path_to_mtl_file: string) -> Mtl_Data {
-    success, file_contents := load_asset(path_to_mtl_file);
-    assert(success, "couldn't open the mtl file");
+deinit :: (material: *Mtl_Material) {
+    if material.name.count > 0 free(material.name);
+    if material.map_ambient.count > 0 free(material.map_ambient);
+    if material.map_diffuse.count > 0 free(material.map_diffuse);
+    if material.map_specular.count > 0 free(material.map_specular);
+    if material.map_emissive.count > 0 free(material.map_emissive);
+    if material.map_specular_exponent.count > 0 free(material.map_specular_exponent);
+    if material.map_dissolve.count > 0 free(material.map_dissolve);
+    if material.map_bump.count > 0 free(material.map_bump);
+    if material.map_displacement.count > 0 free(material.map_displacement);
+    if material.map_decal.count > 0 free(material.map_decal);
+    if material.map_reflection.count > 0 free(material.map_reflection);
+    material.* = .{};
+}
 
+deinit :: (mtl_data: *Mtl_Data) {
+    for *material: mtl_data.all_materials deinit(material);
+    array_free(mtl_data.all_materials);
+    mtl_data.* = .{};
+}
+
+parse_mtl :: (file_contents: string) -> Mtl_Data {
     mtl_data: Mtl_Data;
     current_material: *Mtl_Material = null;
 
@@ -322,6 +340,12 @@ load_mtl :: (path_to_mtl_file: string) -> Mtl_Data {
     }
 
     return mtl_data;
+}
+
+load_mtl :: (path_to_mtl_file: string) -> Mtl_Data {
+    success, file_contents := load_asset(path_to_mtl_file);
+    assert(success, "couldn't open the mtl file");
+    return parse_mtl(file_contents);
 }
 
 // utility: find a material by name from parsed mtl data.

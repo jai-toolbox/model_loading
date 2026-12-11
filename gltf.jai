@@ -230,6 +230,8 @@ but it also allows you do do glass and other things too.
 */ 
 Gltf_Material :: struct {
     name : string;
+    extras_json: string; // Owned opaque glTF extras, interpreted by the application.
+    unlit: bool; // KHR_materials_unlit.
     surface_type: Surface_Type;
     receives_decals: bool = true;
 
@@ -238,11 +240,15 @@ Gltf_Material :: struct {
     uses_metallic_roughness: bool;
     uses_specular_glossiness: bool;
     specular_glossiness: Gltf_Specular_Glossiness;
+    specular_factor: float = 1.0;
+    specular_texture: Gltf_Texture_Info;
+    specular_texture_channel: s32 = 3; // KHR_materials_specular stores strength in alpha.
     normal_texture    : Gltf_Normal_Texture_Info;
     occlusion_texture : Gltf_Occlusion_Texture_Info;
 
     // objects that give off light
     emissive_texture  : Gltf_Texture_Info; // a texture telling how light should be emitted from a surface
+    emissive_strength : float = 1.0; // KHR_materials_emissive_strength.
     emissive_factor   : Vector3 = .{0, 0, 0}; // a multiplier on those light values
 
     // objects that have tranparency
@@ -399,6 +405,7 @@ deinit :: (gltf: *Gltf_Data) {
 
     for * material: gltf.all_materials {
         if material.name.count > 0 free(material.name);
+        if material.extras_json.count > 0 free(material.extras_json);
     }
     array_free(gltf.all_materials);
 
@@ -1051,6 +1058,8 @@ parse_materials :: (gltf: *Gltf_Data, root: *Json_Value) {
         mat_json := json_array_get(arr, i);
         mat: Gltf_Material;
         mat.name = copy_string(json_get_string(mat_json, "name"));
+        raw_extras := json_get(mat_json, "extras");
+        if raw_extras mat.extras_json = json_serialize(raw_extras);
         // Blender custom material properties are exported as glTF extras.
         // Explicit classification wins; old maps retain a name-based fallback.
         mat.surface_type = surface_type_from_name(mat.name);
@@ -1123,6 +1132,14 @@ parse_materials :: (gltf: *Gltf_Data, root: *Json_Value) {
 
         extensions := json_get_object(mat_json, "extensions");
         if extensions {
+            mat.unlit = json_get_object(extensions, "KHR_materials_unlit") != null;
+            emissive_strength := json_get_object(extensions, "KHR_materials_emissive_strength");
+            if emissive_strength mat.emissive_strength = cast(float) json_get_number(emissive_strength, "emissiveStrength", 1.0);
+            specular := json_get_object(extensions, "KHR_materials_specular");
+            if specular {
+                mat.specular_factor = cast(float) json_get_number(specular, "specularFactor", 1.0);
+                mat.specular_texture = parse_texture_info(json_get_object(specular, "specularTexture"));
+            }
             spec_gloss := json_get_object(extensions, "KHR_materials_pbrSpecularGlossiness");
             if spec_gloss {
                 mat.uses_specular_glossiness = true;
