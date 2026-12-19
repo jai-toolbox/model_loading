@@ -77,6 +77,11 @@ read_open_exr :: (path: string, maximum_bytes: s64 = 2*1024*1024*1024, flip_vert
     data, ok := read_entire_file(path);
     if !ok return .{}, false;
     defer free(data);
+    return read_open_exr_from_memory(data, maximum_bytes, flip_vertical);
+}
+
+// Decode borrowed bytes, including files held by an application's asset package.
+read_open_exr_from_memory :: (data: string, maximum_bytes: s64 = 2*1024*1024*1024, flip_vertical: bool = false) -> (Float32_RGBA_Image, bool) {
     if data.count < 16 || exr_read_u32(data, 0) != 20000630 || exr_read_u32(data, 4) != 2 return .{}, false;
     cursor: s64 = 8;
     width, height: s32;
